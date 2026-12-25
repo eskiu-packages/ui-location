@@ -11,6 +11,8 @@ All notable changes to this package are documented in this file. The format is b
   system's settings; it stayed unavailable.
 - Android: `precise` works on Android 12 and later, which ignores a request for the fine
   permission alone; with only the approximate location allowed, it gives that.
+- Android 11 and older: with `precise` off and the network's location off, it reports
+  "unavailable" instead of failing on the GPS, which that permission does not open.
 
 ## [0.1.8] - 2026-12-24
 

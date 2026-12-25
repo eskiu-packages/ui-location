@@ -72,9 +72,12 @@ public final class EskiuLocation {
     private static void begin(Activity activity, boolean precise) {
         LocationManager manager = (LocationManager)activity.getSystemService(Context.LOCATION_SERVICE);
         String provider = null;
-        if (precise && manager.isProviderEnabled(LocationManager.GPS_PROVIDER)) provider = LocationManager.GPS_PROVIDER;
+        // Before Android 12 the GPS is closed to an app with the approximate permission only.
+        boolean gps = manager.isProviderEnabled(LocationManager.GPS_PROVIDER) &&
+            (android.os.Build.VERSION.SDK_INT >= 31 || allowed(activity, android.Manifest.permission.ACCESS_FINE_LOCATION));
+        if (precise && gps) provider = LocationManager.GPS_PROVIDER;
         else if (manager.isProviderEnabled(LocationManager.NETWORK_PROVIDER)) provider = LocationManager.NETWORK_PROVIDER;
-        else if (manager.isProviderEnabled(LocationManager.GPS_PROVIDER)) provider = LocationManager.GPS_PROVIDER;
+        else if (gps) provider = LocationManager.GPS_PROVIDER;
         if (provider != null && provider.equals(current)) return;
         stopListening(activity);
         if (provider == null) { UiActivity.emit("location", "unavailable"); return; }
