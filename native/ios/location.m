@@ -11,10 +11,19 @@
 static EskiuLocation *shared;
 
 @implementation EskiuLocation
-// Called when the manager is made and when the user answers: start once it is allowed.
+// Called when the manager is made, when the user answers and when Location Services are turned
+// on or off: ask the first time, start once it is allowed.
 - (void)locationManagerDidChangeAuthorization:(CLLocationManager *)manager {
     if (!self.running) return;
+    if (!CLLocationManager.locationServicesEnabled) {
+        ui_native_emit("location", "unavailable");
+        return;
+    }
     CLAuthorizationStatus status = manager.authorizationStatus;
+    if (status == kCLAuthorizationStatusNotDetermined) {
+        [manager requestWhenInUseAuthorization];
+        return;
+    }
     if (status == kCLAuthorizationStatusDenied || status == kCLAuthorizationStatusRestricted) {
         ui_native_emit("location", "denied");
     } else if (status == kCLAuthorizationStatusAuthorizedWhenInUse || status == kCLAuthorizationStatusAuthorizedAlways) {
@@ -48,16 +57,7 @@ void location_start(int precise) {
     }
     shared.running = YES;
     shared.manager.desiredAccuracy = precise ? kCLLocationAccuracyBest : kCLLocationAccuracyHundredMeters;
-    if (!CLLocationManager.locationServicesEnabled) {
-        ui_native_emit("location", "unavailable");
-        return;
-    }
-    if (shared.manager.authorizationStatus == kCLAuthorizationStatusNotDetermined) {
-        shared.manager.delegate = shared;
-        [shared.manager requestWhenInUseAuthorization];
-        return;
-    }
-    // Setting the delegate reports the authorization, which starts the updates or says denied.
+    // Setting the delegate reports the authorization, which goes on from there.
     if (shared.manager.delegate) [shared locationManagerDidChangeAuthorization:shared.manager];
     else shared.manager.delegate = shared;
 }
