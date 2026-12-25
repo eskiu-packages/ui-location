@@ -45,7 +45,7 @@ for permission. Windows has no location yet: there `use_location` says `Location
 In an app made with `ui new`:
 
 ```bash
-eskiuc add location --git https://github.com/eskiu-packages/ui-location --rev v0.1.7
+eskiuc add location --git https://github.com/eskiu-packages/ui-location --rev v0.1.8
 ```
 
 The package brings what each platform needs through its `ui.toml`: the CoreLocation framework
