@@ -5,6 +5,12 @@ All notable changes to this package are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [0.1.9] - 2026-12-25
+
+### Changed
+
+- Depends on ui 0.9.0.
+
 ### Fixed
 
 - Android, iOS and macOS: `use_location` goes on by itself when the user turns location on in the
@@ -14,7 +20,7 @@ All notable changes to this package are documented in this file. The format is b
 - Android 11 and older: with `precise` off and the network's location off, it reports
   "unavailable" instead of failing on the GPS, which that permission does not open.
 
-## [0.1.8] - 2026-12-24
+## [0.1.8]
 
 ### Changed
 
