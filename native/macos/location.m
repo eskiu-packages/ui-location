@@ -34,7 +34,8 @@ static EskiuLocation *shared;
 }
 - (void)locationManager:(CLLocationManager *)manager didUpdateLocations:(NSArray<CLLocation *> *)locations {
     CLLocation *fix = locations.lastObject;
-    if (!fix || !self.running) return;
+    // A negative accuracy marks a position that is not valid.
+    if (!fix || fix.horizontalAccuracy < 0 || !self.running) return;
     char altitude[32];
     if (fix.verticalAccuracy >= 0) snprintf(altitude, sizeof altitude, "%.2f", fix.altitude);
     else snprintf(altitude, sizeof altitude, "-");

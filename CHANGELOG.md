@@ -5,6 +5,12 @@ All notable changes to this package are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Fixed
+
+- Android: a precise location listens to the network too, so it answers indoors, and a last known
+  position older than two minutes is not given as new.
+- iOS and macOS: positions the system marks as not valid are left out.
+
 ## [0.1.9] - 2026-12-25
 
 ### Changed

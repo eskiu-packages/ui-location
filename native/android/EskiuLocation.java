@@ -13,14 +13,22 @@ import android.location.LocationListener;
 import android.location.LocationManager;
 import android.os.Bundle;
 import android.os.Looper;
+import android.os.SystemClock;
+import java.util.ArrayList;
 import java.util.Locale;
 import org.eskiu.ui.UiActivity;
 
 public final class EskiuLocation {
     private static LocationListener listener;
     private static boolean running;
-    // The provider `listener` listens to, and what hears the user turning providers on and off.
-    private static String current;
+    // The providers `listener` listens to, and what hears the user turning providers on and off.
+    private static ArrayList<String> current;
+    // The last fix of the GPS.
+    private static Location precise;
+    // The age at which a known position is too old to give at the start, and how long the GPS is
+    // waited for before the network's fixes count, in nanoseconds.
+    private static final long RECENT = 120_000_000_000L;
+    private static final long QUIET = 10_000_000_000L;
     private static BroadcastReceiver changes;
 
     public static void setup() {}
@@ -67,30 +75,47 @@ public final class EskiuLocation {
         activity.getApplicationContext().registerReceiver(changes, new IntentFilter(LocationManager.PROVIDERS_CHANGED_ACTION));
     }
 
-    // The provider for the accuracy asked: GPS when precise and on, else the network's.
+    // Listens to the GPS and the network when precise (indoors there is no GPS), else to the
+    // network's, or to the GPS when it is the only one.
     @SuppressWarnings("MissingPermission")
     private static void begin(Activity activity, boolean precise) {
         LocationManager manager = (LocationManager)activity.getSystemService(Context.LOCATION_SERVICE);
-        String provider = null;
         // Before Android 12 the GPS is closed to an app with the approximate permission only.
         boolean gps = manager.isProviderEnabled(LocationManager.GPS_PROVIDER) &&
             (android.os.Build.VERSION.SDK_INT >= 31 || allowed(activity, android.Manifest.permission.ACCESS_FINE_LOCATION));
-        if (precise && gps) provider = LocationManager.GPS_PROVIDER;
-        else if (manager.isProviderEnabled(LocationManager.NETWORK_PROVIDER)) provider = LocationManager.NETWORK_PROVIDER;
-        else if (gps) provider = LocationManager.GPS_PROVIDER;
-        if (provider != null && provider.equals(current)) return;
+        boolean network = manager.isProviderEnabled(LocationManager.NETWORK_PROVIDER);
+        ArrayList<String> providers = new ArrayList<>();
+        if (gps && (precise || !network)) providers.add(LocationManager.GPS_PROVIDER);
+        if (network) providers.add(LocationManager.NETWORK_PROVIDER);
+        if (!providers.isEmpty() && providers.equals(current)) return;
         stopListening(activity);
-        if (provider == null) { UiActivity.emit("location", "unavailable"); return; }
-        current = provider;
+        if (providers.isEmpty()) { UiActivity.emit("location", "unavailable"); return; }
+        current = providers;
         listener = new LocationListener() {
-            @Override public void onLocationChanged(Location fix) { if (running) emit(fix); }
+            @Override public void onLocationChanged(Location fix) { if (running) take(fix); }
             @Override public void onStatusChanged(String name, int status, Bundle extras) {}
             @Override public void onProviderEnabled(String name) {}
             @Override public void onProviderDisabled(String name) {}
         };
-        Location last = manager.getLastKnownLocation(provider);
-        if (last != null) emit(last);
-        manager.requestLocationUpdates(provider, 1000, 0, listener, Looper.getMainLooper());
+        Location last = null;
+        for (String provider : providers) {
+            Location known = manager.getLastKnownLocation(provider);
+            if (known != null && age(known) < RECENT && (last == null || age(known) < age(last))) last = known;
+        }
+        if (last != null) take(last);
+        for (String provider : providers) manager.requestLocationUpdates(provider, 1000, 0, listener, Looper.getMainLooper());
+    }
+
+    // Nanoseconds since the fix, by the clock that does not change.
+    private static long age(Location fix) { return SystemClock.elapsedRealtimeNanos() - fix.getElapsedRealtimeNanos(); }
+
+    // A network fix between two of the GPS would make the position jump: it counts when the
+    // GPS has been quiet for a while, or when it is the finer one.
+    private static void take(Location fix) {
+        boolean gps = LocationManager.GPS_PROVIDER.equals(fix.getProvider());
+        if (!gps && precise != null && age(precise) < QUIET && fix.getAccuracy() >= precise.getAccuracy()) return;
+        if (gps) precise = fix;
+        emit(fix);
     }
 
     private static void emit(Location fix) {
@@ -107,6 +132,7 @@ public final class EskiuLocation {
 
     private static void stopListening(Activity activity) {
         current = null;
+        precise = null;
         if (listener == null) return;
         ((LocationManager)activity.getSystemService(Context.LOCATION_SERVICE)).removeUpdates(listener);
         listener = null;
