@@ -1,5 +1,5 @@
 // Where: the device's position, how precise it is, and how far a few cities are.
-// `ui run ios` (or android, web, macos, linux).
+// `ui run ios` (or android, web, macos, linux, windows).
 import "where.esk";
 
 void ui_app_start(int which) {

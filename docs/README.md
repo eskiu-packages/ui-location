@@ -15,7 +15,7 @@ Guides and reference for ui-location. The [README](../README.md) has the overvie
 | Web | `navigator.geolocation.watchPosition` | The browser's prompt; it needs `https://` or `localhost` |
 | macOS | `CLLocationManager`, as on iOS; a Mac finds itself from the Wi-Fi networks around it | Location Services, asked on first use (`NSLocationUsageDescription`) |
 | Linux | GeoClue 2 over D-Bus (GIO): a client for the app's id, exact or street-level accuracy | The desktop's agent asks the user, by the app's `.desktop` name; `LocationDenied` when GeoClue refuses |
-| Windows | none yet: every use is `LocationUnavailable` | none |
+| Windows | `Geolocator` (`Windows.Devices.Geolocation`, Windows 10 and later) | Settings, Privacy & security, Location, for the device and for desktop apps; `LocationDenied` when either is off |
 
 The native code is in `native/`: `ios/location.m`, `android/EskiuLocation.java` with
 `android/location.c` (the externs, through JNI), `web/location.js`, `macos/location.m`,
@@ -23,9 +23,7 @@ The native code is in `native/`: `ios/location.m`, `android/EskiuLocation.java` 
 
 On Linux the position comes only where GeoClue runs (most desktops have it; a minimal system
 or a container may not, and then `use_location` says `LocationUnavailable`). GeoClue gives no
-speed or heading for a position from Wi-Fi, so those are -1 there. Windows' location service
-is a WinRT API (`Windows.Devices.Geolocation`), which an app built with MinGW-w64 cannot reach,
-so the package answers `LocationUnavailable` there and never makes up a position. The
+speed or heading for a position from Wi-Fi, so those are -1 there. The
 desktop's `--webview` builds use the web's `navigator.geolocation`.
 
 ## The example
@@ -35,7 +33,7 @@ and share:
 
 ```bash
 cd examples/where
-ui run ios        # or android, web, macos, linux
+ui run ios        # or android, web, macos, linux, windows
 ```
 
 On a simulator or emulator, set a position:

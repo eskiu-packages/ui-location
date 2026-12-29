@@ -25,8 +25,8 @@
 
 A component calls `use_location` and gets the latest position while it is mounted; the
 platform's own service measures it: CoreLocation on iOS and macOS, `LocationManager` on
-Android, `navigator.geolocation` on the web and GeoClue on Linux. The first use asks the user
-for permission. Windows has no location yet: there `use_location` says `LocationUnavailable`.
+Android, `navigator.geolocation` on the web, GeoClue on Linux and `Windows.Devices.Geolocation` on
+Windows. The first use asks the user for permission.
 
 | Platform | Position from |
 |---|---|
@@ -34,7 +34,7 @@ for permission. Windows has no location yet: there `use_location` says `Location
 | Android | `LocationManager` |
 | Web | `navigator.geolocation` |
 | Linux | GeoClue 2 over D-Bus |
-| Windows | none yet (`LocationUnavailable`) |
+| Windows | `Windows.Devices.Geolocation` |
 
 [docs/README.md](docs/README.md#platforms) has the details.
 
@@ -82,7 +82,7 @@ void Here() {
 | `use_location(bool precise)` | The latest position while the scope is mounted; the scope renders again with each new one. The first component to mount starts the service and the last one to unmount stops it. `precise` asks for the device's best accuracy rather than about a hundred meters, which saves power. |
 | `Location` | `status`, `latitude` and `longitude` (degrees), `accuracy` (meters), `has_altitude` and `altitude` (meters), `speed` (m/s) and `heading` (degrees from north, -1 when unknown), `time` (ms since 1970). |
 | `LocationStatus` | `LocationWaiting` until the first position, then `LocationReady`, or `LocationDenied` (no permission) or `LocationUnavailable` (the service is off or cannot find the device). |
-| `location_supported()` | Whether the device can measure where it is (iOS and macOS; Android with a location service; a browser with `navigator.geolocation`; Linux with GeoClue; not Windows), before `use_location` mounts. It does not ask for permission. |
+| `location_supported()` | Whether the device can measure where it is (iOS and macOS; Android with a location service; a browser with `navigator.geolocation`; Linux with GeoClue; Windows 10 and later), before `use_location` mounts. It does not ask for permission. |
 | `location_last()` | The latest position or failure, without subscribing. |
 | `location_distance(a, b)` | The distance between two positions in meters, over the Earth's surface. |
 
@@ -93,9 +93,7 @@ ui-location is in Preview, as ui's device packages are (ui's
 test` checks it against stand-ins for the platform, not on devices, and its API may still change
 in a minor release.
 
-It works on iOS, Android, the web, macOS and Linux (with GeoClue). The native Windows host
-has no location: there `location_supported()` is false and `use_location` says
-`LocationUnavailable`. A `--webview` build uses the web's `navigator.geolocation` where the
+It works on iOS, Android, the web, macOS, Linux (with GeoClue) and Windows 10 or later. A `--webview` build uses the web's `navigator.geolocation` where the
 webview offers it. Wherever the service is missing or off, `use_location` reports
 `LocationUnavailable` (or `LocationDenied`) instead of waiting forever.
 

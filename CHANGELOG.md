@@ -5,6 +5,11 @@ All notable changes to this package are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Added
+
+- Windows 10 and later: the position from `Windows.Devices.Geolocation`, `LocationDenied` when
+  location is off in the privacy settings, and `location_supported()` is true.
+
 ### Fixed
 
 - Android: a precise location listens to the network too, so it answers indoors, and a last known
