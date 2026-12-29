@@ -12,6 +12,8 @@ All notable changes to this package are documented in this file. The format is b
 
 ### Fixed
 
+- Linux: starting again while the first request was on its way no longer gives each position twice,
+  and positions go on after GeoClue restarts.
 - Android: a precise location listens to the network too, so it answers indoors, and a last known
   position older than two minutes is not given as new.
 - iOS and macOS: positions the system marks as not valid are left out.

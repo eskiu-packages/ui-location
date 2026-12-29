@@ -14,6 +14,8 @@ static const char *kName = "org.freedesktop.GeoClue2";
 static GDBusConnection *bus;
 static char *client;         // the client's object path, once GeoClue gave one
 static int running, precise;
+static int asking;           // a GetClient is on its way
+static guint updates;        // the subscription to the client's LocationUpdated
 static guint generation;     // a start or stop makes the answers of earlier calls stale
 
 static void emitFailure(GError *error) {
@@ -93,21 +95,53 @@ static void startClient(void) {
                            G_DBUS_CALL_FLAGS_NONE, 30000, NULL, started, GUINT_TO_POINTER(generation));
 }
 
+static void dropClient(void) {
+    if (updates) g_dbus_connection_signal_unsubscribe(bus, updates);
+    updates = 0;
+    g_free(client);
+    client = NULL;
+}
+
 static void gotClient(GObject *source, GAsyncResult *result, gpointer data) {
     GError *error = NULL;
     GVariant *reply = g_dbus_connection_call_finish(G_DBUS_CONNECTION(source), result, &error);
+    (void)data;
+    asking = 0;
     if (!reply) {
-        if (running && GPOINTER_TO_UINT(data) == generation) emitFailure(error);
+        if (running) emitFailure(error);
         g_error_free(error);
         return;
     }
     const char *path = NULL;
     g_variant_get(reply, "(&o)", &path);
+    dropClient();
     client = g_strdup(path);
     g_variant_unref(reply);
-    g_dbus_connection_signal_subscribe(bus, kName, "org.freedesktop.GeoClue2.Client", "LocationUpdated",
+    updates = g_dbus_connection_signal_subscribe(bus, kName, "org.freedesktop.GeoClue2.Client", "LocationUpdated",
                                                  client, NULL, G_DBUS_SIGNAL_FLAGS_NONE, onUpdated, NULL, NULL);
-    if (running && GPOINTER_TO_UINT(data) == generation) startClient();
+    // Started since, or stopped and started again: this client serves the latest start.
+    if (running) startClient();
+}
+
+static void askClient(void) {
+    if (asking) return;
+    asking = 1;
+    g_dbus_connection_call(bus, kName, "/org/freedesktop/GeoClue2/Manager", "org.freedesktop.GeoClue2.Manager",
+                           "GetClient", NULL, G_VARIANT_TYPE("(o)"), G_DBUS_CALL_FLAGS_NONE, 10000, NULL, gotClient, NULL);
+}
+
+// GeoClue is there: at the start, or again after onGone.
+static void onThere(GDBusConnection *connection, const char *name, const char *owner, gpointer data) {
+    (void)connection; (void)name; (void)owner; (void)data;
+    if (running && !client) askClient();
+}
+
+// GeoClue ended (it does when idle, or was updated): its client went with it.
+static void onGone(GDBusConnection *connection, const char *name, gpointer data) {
+    (void)connection; (void)name; (void)data;
+    if (!client) return;
+    dropClient();
+    if (running) askClient();
 }
 
 // location_supported: GeoClue runs or D-Bus can start it on the system bus. Asked once.
@@ -147,7 +181,10 @@ void location_start(int wanted) {
     running = 1;
     precise = wanted;
     generation++;
-    if (!bus) bus = g_bus_get_sync(G_BUS_TYPE_SYSTEM, NULL, NULL);
+    if (!bus) {
+        bus = g_bus_get_sync(G_BUS_TYPE_SYSTEM, NULL, NULL);
+        if (bus) g_bus_watch_name_on_connection(bus, kName, G_BUS_NAME_WATCHER_FLAGS_NONE, onThere, onGone, NULL, NULL);
+    }
     if (!bus) {
         ui_native_emit("location", "unavailable");
         return;
@@ -156,9 +193,7 @@ void location_start(int wanted) {
         startClient();
         return;
     }
-    g_dbus_connection_call(bus, kName, "/org/freedesktop/GeoClue2/Manager", "org.freedesktop.GeoClue2.Manager",
-                           "GetClient", NULL, G_VARIANT_TYPE("(o)"), G_DBUS_CALL_FLAGS_NONE, 10000, NULL, gotClient,
-                           GUINT_TO_POINTER(generation));
+    askClient();
 }
 
 void location_stop(void) {
